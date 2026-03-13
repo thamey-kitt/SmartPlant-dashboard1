@@ -35,7 +35,7 @@
         const potData = {}; 
         
         // --- แก้ไข Server ให้ตรงกับ ESP32 (ใช้ Port 8884 สำหรับ WebSocket ของหน้าเว็บ) ---
-        const client = new Paho.MQTT.Client("3431a3e586ce4782a0b234820163e2b6.s1.eu.hivemq.cloud", 8884, "web_" + Math.random().toString(16).substr(2, 8));
+        const client = new Paho.MQTT.Client("0f1bed89602747669c62d3e69ffbf68b.s1.eu.hivemq.cloud", 8884, "web_" + Math.random().toString(16).substr(2, 8));
 
         client.onMessageArrived = (msg) => {
             const id = msg.destinationName.split('/')[1]; 
@@ -92,8 +92,8 @@
         client.connect({ 
             useSSL: true, 
             // --- แก้ไข Username ให้ตรงกับ ESP32 ---
-            userName: "oct101", 
-            password: "Pipakdee2001", 
+            userName: "Thamey", 
+            password: "Thamey2210", 
             onSuccess: () => {
                 console.log("Connected to HiveMQ");
                 client.subscribe("esp32/#");
