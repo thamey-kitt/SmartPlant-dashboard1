@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Plant Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;500&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Kanit', sans-serif; text-align: center; background: #f0f4f0; padding: 20px; }
+        .container { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; margin-top: 30px; }
+        .card { background: white; padding: 25px; border-radius: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); width: 280px; margin-bottom: 20px; transition: transform 0.2s; }
+        .card:hover { transform: translateY(-5px); }
+        .soil-val { font-size: 3.5rem; font-weight: bold; color: #2e7d32; line-height: 1; margin: 10px 0; }
+        .status-msg { padding: 12px; border-radius: 12px; font-weight: bold; margin-top: 15px; font-size: 1rem; }
+        .env-info { display: flex; justify-content: space-around; font-size: 0.9rem; color: #666; background: #f9f9f9; padding: 10px; border-radius: 15px; margin: 15px 0; }
+        .normal { background: #e8f5e9; color: #2e7d32; }
+        .danger { background: #ffebee; color: #c62828; }
+        select { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #ddd; margin-bottom: 10px; font-family: 'Kanit'; font-size: 1rem; background-color: #fff; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1 style="color: #2e7d32; margin-top: 20px;">🌿 ระบบดูแลต้นไม้อัจฉริยะ</h1>
+    <p style="color: #666;">ข้อมูล Real-time แยกตามเสาปักกระถาง</p>
+    
+    <div id="pot-container" class="container"></div>
+
+    <script>
+        // การตั้งค่าต้นไม้แต่ละชนิด
+        const plantConfig = {
+            chili: { name: "ต้นพริก", low: 60, high: 80 },
+            tomato: { name: "มะเขือเทศ", low: 70, high: 90 }
+        };
+
+        const potData = {}; 
+        
+        // --- แก้ไข Server ให้ตรงกับ ESP32 (ใช้ Port 8884 สำหรับ WebSocket ของหน้าเว็บ) ---
+        const client = new Paho.MQTT.Client("3431a3e586ce4782a0b234820163e2b6.s1.eu.hivemq.cloud", 8884, "web_" + Math.random().toString(16).substr(2, 8));
+
+        client.onMessageArrived = (msg) => {
+            const id = msg.destinationName.split('/')[1]; 
+            const data = JSON.parse(msg.payloadString);
+            potData[id] = data;
+
+            if (!document.getElementById("card-" + id)) createCard(id);
+            
+            document.getElementById("soil-" + id).innerText = data.s;
+            document.getElementById("temp-" + id).innerText = data.t.toFixed(1) + "°C";
+            document.getElementById("hum-" + id).innerText = data.h + "%";
+            document.getElementById("volt-" + id).innerText = data.v.toFixed(1) + "V";
+            analyze(id);
+        };
+
+        function createCard(id) {
+            const html = `
+                <div class="card" id="card-${id}">
+                    <select id="sel-${id}" onchange="analyze('${id}')">
+                        <option value="chili">ต้นพริก</option>
+                        <option value="tomato">มะเขือเทศ</option>
+                    </select>
+                    <div style="font-size: 0.75rem; color: #aaa; margin-bottom: 5px;">รหัสอุปกรณ์: ${id}</div>
+                    <div id="soil-${id}" class="soil-val">--</div>
+                    <div style="color: #888;">ความชื้นดิน (%)</div>
+                    <div class="env-info">
+                        <div>🌡️ <span id="temp-${id}">--</span></div>
+                        <div>💧 <span id="hum-${id}">--</span></div>
+                        <div>🔋 <span id="volt-${id}">--</span></div>
+                    </div>
+                    <div id="stat-${id}" class="status-msg">กำลังรอข้อมูล...</div>
+                </div>`;
+            document.getElementById('pot-container').insertAdjacentHTML('beforeend', html);
+        }
+
+        function analyze(id) {
+            const selectEl = document.getElementById("sel-" + id);
+            const config = plantConfig[selectEl.value];
+            const val = potData[id].s;
+            const el = document.getElementById("stat-" + id);
+            
+            if (val < config.low) { 
+                el.innerText = "❌ ความชื้นต่ำเกินไป"; 
+                el.className = "status-msg danger"; 
+            } else if (val > config.high) { 
+                el.innerText = "⚠️ ความชื้นสูงเกินไป"; 
+                el.className = "status-msg danger"; 
+            } else { 
+                el.innerText = "✅ ความชื้นเหมาะสม"; 
+                el.className = "status-msg normal"; 
+            }
+        }
+
+        client.connect({ 
+            useSSL: true, 
+            // --- แก้ไข Username ให้ตรงกับ ESP32 ---
+            userName: "oct101", 
+            password: "Pipakdee2001", 
+            onSuccess: () => {
+                console.log("Connected to HiveMQ");
+                client.subscribe("esp32/#");
+            } 
+        });
+    </script>
+</body>
+</html>
